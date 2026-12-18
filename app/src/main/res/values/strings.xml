@@ -11,6 +11,8 @@
     <string name="action_favorite">Favorit</string>
     <string name="action_translate">Übersetzen</string>
     <string name="action_extensions">Erweiterungen</string>
+    <string name="sidebar_soundcloud">SoundCloud</string>
+    <string name="sidebar_buffy">Buffy KI-Chat</string>
 
     <!-- Menü-Optionen -->
     <string name="menu_favorites">Favoriten</string>

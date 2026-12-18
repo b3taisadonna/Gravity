@@ -2,6 +2,8 @@ package com.blockbrowser.app.browser
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -17,16 +19,27 @@ import java.io.ByteArrayInputStream
  */
 class BlockingWebViewClient(
     private val context: Context,
-    private val onPageStateChanged: (title: String, url: String, loading: Boolean) -> Unit
+    private val onPageStateChanged: (title: String, url: String, loading: Boolean) -> Unit,
+    private val onRendererGone: (WebView) -> Unit = {}
 ) : WebViewClient() {
 
     override fun shouldInterceptRequest(
         view: WebView,
         request: WebResourceRequest
     ): WebResourceResponse? {
-        val url = request.url.toString()
-        if (AdBlockManager.isBlockedUrl(url)) {
-            return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+        // Never block the main document itself - only subresources (scripts, images, ads).
+        if (!request.isForMainFrame) {
+            val url = request.url.toString()
+            if (AdBlockManager.isBlockedUrl(url)) {
+                return WebResourceResponse(
+                    "text/plain",
+                    "utf-8",
+                    204,
+                    "No Content",
+                    emptyMap(),
+                    ByteArrayInputStream(ByteArray(0))
+                )
+            }
         }
         return super.shouldInterceptRequest(view, request)
     }
@@ -44,5 +57,24 @@ class BlockingWebViewClient(
             HistoryManager.add(context, pageTitle, url)
         }
         onPageStateChanged(view.title ?: url.orEmpty(), url.orEmpty(), false)
+    }
+
+    override fun onReceivedError(
+        view: WebView,
+        request: WebResourceRequest,
+        error: WebResourceError
+    ) {
+        super.onReceivedError(view, request, error)
+        if (request.isForMainFrame) {
+            // Stop the progress indicator even if the page never finishes loading.
+            onPageStateChanged(view.title ?: request.url.toString(), request.url.toString(), false)
+        }
+    }
+
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        // Returning true prevents the system from killing the whole app when the
+        // WebView renderer crashes (e.g. on low memory). The activity recreates the tab.
+        onRendererGone(view)
+        return true
     }
 }

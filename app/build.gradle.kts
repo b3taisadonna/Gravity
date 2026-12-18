@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val abiOverride = providers.gradleProperty("abi").orNull
+
 android {
     namespace = "com.blockbrowser.app"
     compileSdk = 34
@@ -11,8 +13,19 @@ android {
         applicationId = "com.gravity.browser"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 31
+        versionName = "0.4.26"
+
+        ndk {
+            abiFilters.clear()
+            if (abiOverride != null) {
+                // Build for one ABI only, for example: ./gradlew assembleDebug -Pabi=armeabi-v7a
+                abiFilters += abiOverride.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            } else {
+                // GeckoView ships native libraries for all ABIs; keep phones (arm64) and emulators (x86_64).
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
+        }
     }
 
     buildTypes {
@@ -31,6 +44,13 @@ android {
     buildFeatures {
         viewBinding = true
     }
+
+    packaging {
+        // Compress Gecko's native libraries so the APK stays smaller (~170 MB instead of ~350 MB).
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {
@@ -39,4 +59,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.webkit:webkit:1.11.0")
+    // GeckoView: Gecko (HTML/CSS) + SpiderMonkey (JavaScript) from Mozilla.
+    implementation("org.mozilla.geckoview:geckoview:133.0.20241209150345")
 }

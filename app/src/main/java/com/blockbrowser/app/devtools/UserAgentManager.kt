@@ -14,11 +14,12 @@ enum class UserAgentMode(val id: String, val displayName: String) {
 }
 
 object UserAgentManager {
+    // Matches the GeckoView 133 engine. Proton blocks Firefox 130 and 131.
     const val UA_FIREFOX_DESKTOP =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"
 
     const val UA_FIREFOX_MOBILE =
-        "Mozilla/5.0 (Android 14; Mobile; rv:130.0) Gecko/130.0 Firefox/130.0"
+        "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0"
 
     fun getEffectiveUserAgent(mode: UserAgentMode, url: String?, isDesktop: Boolean): String? {
         val lowerUrl = url?.lowercase().orEmpty()

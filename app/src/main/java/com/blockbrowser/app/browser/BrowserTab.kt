@@ -1,13 +1,15 @@
 package com.blockbrowser.app.browser
 
-import android.webkit.WebView
+import android.graphics.Bitmap
 import com.blockbrowser.app.devtools.UserAgentMode
 
 data class BrowserTab(
     val id: Long,
-    val webView: WebView,
+    val page: EnginePage,
     var title: String = "Neuer Tab",
     var url: String = "about:blank",
     var isDesktopMode: Boolean = false,
-    var uaMode: UserAgentMode = UserAgentMode.AUTO
+    var uaMode: UserAgentMode = UserAgentMode.AUTO,
+    var isStartPage: Boolean = false,
+    var favicon: Bitmap? = null
 )

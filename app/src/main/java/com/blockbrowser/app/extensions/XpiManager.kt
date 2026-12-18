@@ -26,6 +26,7 @@ data class InstalledXpiExtension(
 object XpiManager {
     private const val PREFS = "block_browser_xpi_extensions"
     private const val KEY_INSTALLED = "installed_xpi_list"
+    private const val MAX_XPI_BYTES = 64L * 1024 * 1024
 
     fun getInstalledExtensions(context: Context): List<InstalledXpiExtension> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -100,6 +101,38 @@ object XpiManager {
         }
     }
 
+    /** Packs an already extracted extension folder back into an .xpi archive for GeckoView. */
+    fun ensureArchiveFromExtracted(context: Context, id: String): File? {
+        val extDir = File(context.filesDir, "xpi_extensions/$id")
+        if (!extDir.exists()) return null
+        val archiveDir = File(context.filesDir, "xpi_repo").apply { mkdirs() }
+        val archive = File(archiveDir, "$id.xpi")
+        if (archive.exists() && archive.length() > 0) return archive
+        return runCatching {
+            java.util.zip.ZipOutputStream(archive.outputStream().buffered()).use { zos ->
+                val rootPath = extDir.toPath()
+                extDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                    val entryName = rootPath.relativize(file.toPath()).toString().replace(File.separatorChar, '/')
+                    zos.putNextEntry(java.util.zip.ZipEntry(entryName))
+                    file.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
+            }
+            archive
+        }.onFailure { archive.delete() }.getOrNull()
+    }
+
+    /** Saves the raw downloaded .xpi so GeckoView can install the signed archive later. */
+    fun saveRawXpi(context: Context, inputStream: InputStream, nameHint: String = "extension"): File? {
+        return runCatching {
+            val dir = File(context.filesDir, "xpi_repo").apply { mkdirs() }
+            val safeName = nameHint.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "extension" }
+            val file = File(dir, "${System.currentTimeMillis()}_$safeName.xpi")
+            file.outputStream().use { out -> inputStream.copyTo(out, 64 * 1024) }
+            file
+        }.getOrNull()
+    }
+
     fun matchesUrl(item: InstalledXpiExtension, url: String): Boolean {
         if (item.matches.any { it == "*" || it == "<all_urls>" }) return true
         return item.matches.any { pattern ->
@@ -117,15 +150,31 @@ object XpiManager {
             tempDir.mkdirs()
 
             var manifestContent: String? = null
+            val tempCanonical = tempDir.canonicalFile
+            var totalBytes = 0L
             ZipInputStream(inputStream).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
                     val entryName = entry.name
                     if (!entry.isDirectory) {
                         val outFile = File(tempDir, entryName)
+                        val canonical = outFile.canonicalFile
+                        // Reject path traversal entries (Zip Slip).
+                        if (!canonical.path.startsWith(tempCanonical.path + File.separator)) {
+                            error("Ungültiger Eintrag in der .xpi Datei: $entryName")
+                        }
                         outFile.parentFile?.mkdirs()
                         FileOutputStream(outFile).use { fos ->
-                            zis.copyTo(fos)
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                val read = zis.read(buffer)
+                                if (read <= 0) break
+                                totalBytes += read
+                                if (totalBytes > MAX_XPI_BYTES) {
+                                    error("Die .xpi Datei ist zu groß.")
+                                }
+                                fos.write(buffer, 0, read)
+                            }
                         }
                         if (entryName.equals("manifest.json", ignoreCase = true) ||
                             entryName.endsWith("/manifest.json", ignoreCase = true)
@@ -162,6 +211,7 @@ object XpiManager {
 
             // Copy all extracted files into target directory
             tempDir.copyRecursively(targetDir, overwrite = true)
+            tempDir.deleteRecursively()
 
             // Permissions
             val permsList = mutableListOf<String>()

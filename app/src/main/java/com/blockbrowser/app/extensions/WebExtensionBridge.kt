@@ -69,26 +69,32 @@ class WebExtensionBridge(
             val extDir = File(context.filesDir, "xpi_extensions/${extension.id}")
             val localesJson = loadLocales(extDir)
 
-            // Safely prepare JSON literals
-            val safeStorage = storageJson.replace("`", "\\`")
-            val safeLocales = localesJson.replace("`", "\\`")
+            // Safely prepare JS string literals (handles quotes, backticks, ${...} etc.)
+            val safeStorage = JSONObject.quote(storageJson)
+            val safeLocales = JSONObject.quote(localesJson)
+            val qId = JSONObject.quote(extension.id)
+            val qPageUrl = JSONObject.quote(currentPageUrl)
+            val qBaseUrl = JSONObject.quote(baseUrl)
+            val qName = JSONObject.quote(extension.name)
+            val qVersion = JSONObject.quote(extension.version)
+            val qDescription = JSONObject.quote(extension.description)
 
             return """
                 (function() {
                     if (window.browser && window.browser._isPolyfilled) return;
 
-                    window.__EXT_ID = "${extension.id}";
-                    window.__CURRENT_PAGE_URL = "$currentPageUrl";
-                    window.__EXT_BASE_URL = "$baseUrl";
+                    window.__EXT_ID = $qId;
+                    window.__CURRENT_PAGE_URL = $qPageUrl;
+                    window.__EXT_BASE_URL = $qBaseUrl;
                     
                     try {
-                        window.__EXT_STORAGE = JSON.parse(`$safeStorage`);
+                        window.__EXT_STORAGE = JSON.parse($safeStorage);
                     } catch(e) {
                         window.__EXT_STORAGE = {};
                     }
                     
                     try {
-                        window.__EXT_MESSAGES = JSON.parse(`$safeLocales`);
+                        window.__EXT_MESSAGES = JSON.parse($safeLocales);
                     } catch(e) {
                         window.__EXT_MESSAGES = {};
                     }
@@ -164,9 +170,9 @@ class WebExtensionBridge(
                         getManifest: function() {
                             return {
                                 manifest_version: 2,
-                                name: "${extension.name}",
-                                version: "${extension.version}",
-                                description: "${extension.description}"
+                                name: $qName,
+                                version: $qVersion,
+                                description: $qDescription
                             };
                         },
                         sendMessage: function(message, callback) {

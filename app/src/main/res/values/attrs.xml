@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared theme attributes for the chrome (title bar, toolbar, sidebar) and content area. -->
+    <attr name="gravityTitleBar" format="color" />
+    <attr name="gravityChrome" format="color" />
+    <attr name="gravityContent" format="color" />
+    <attr name="gravityPill" format="color" />
+    <attr name="gravityOutline" format="color" />
+    <attr name="gravityPink" format="color" />
+</resources>

@@ -93,6 +93,11 @@ class AdBlockVpnService : VpnService() {
         super.onDestroy()
     }
 
+    override fun onRevoke() {
+        stopVpn()
+        super.onRevoke()
+    }
+
     private fun runLoop() {
         val iface = vpnInterface ?: return
         val input = FileInputStream(iface.fileDescriptor)
