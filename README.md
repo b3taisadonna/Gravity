@@ -2,31 +2,31 @@
 
 **Gravity** ist ein Android-Browser auf Basis von **GeckoView** (Gecko + SpiderMonkey, wie in Firefox) mit wählbarer **System-WebView**-Engine (Blink + V8). Er unterstützt echte **Firefox-WebExtensions** (`.xpi`), bietet eine Opera-Neon-artige Seitenleiste mit Tasks und Tabs, Werbeblocker, lokales DNS-Sinkhole-VPN, eine KI-Chat-Seitenleiste („Buffy“) und eine Fernbedienungs-Bedienung für Android TV.
 
-**Aktuelle Version:** `0.4.26` (versionCode 31, Debug-Build)  
+**Aktuelle Version:** `0.4.27` (versionCode 32, Debug-Build)  
 **Paketname:** `com.gravity.browser`  
 **Repository:** https://github.com/b3taisadonna/Gravity
 
 ---
 
-## 📥 Download — Release v0.4.26
+## 📥 Download — Release v0.4.27
 
-Alle Dateien liegen im GitHub-Release **v0.4.26**:
+Alle Dateien liegen im GitHub-Release **v0.4.27**:
 
-**Release-Seite:** https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.26
+**Release-Seite:** https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.27
 
 | Datei | Passend für | Größe | Direkter Download |
 |---|---|---|---|
-| `Gravity-v0.4.26-armeabi-v7a-debug.apk` | 32-Bit-ARM, z. B. Android-TV-Stick, ältere Geräte | ca. 83 MB | [Herunterladen](https://github.com/b3taisadonna/Gravity/releases/download/v0.4.26/Gravity-v0.4.26-armeabi-v7a-debug.apk) |
-| `Gravity-v0.4.26-debug.apk` | Handys mit arm64-v8a, Emulatoren mit x86_64 | ca. 159 MB | [Herunterladen](https://github.com/b3taisadonna/Gravity/releases/download/v0.4.26/Gravity-v0.4.26-debug.apk) |
+| `Gravity-v0.4.27-armeabi-v7a-debug.apk` | 32-Bit-ARM, z. B. Android-TV-Stick, ältere Geräte | ca. 83 MB | [Herunterladen](https://github.com/b3taisadonna/Gravity/releases/download/v0.4.27/Gravity-v0.4.27-armeabi-v7a-debug.apk) |
+| `Gravity-v0.4.27-debug.apk` | Handys mit arm64-v8a, Emulatoren mit x86_64 | ca. 159 MB | [Herunterladen](https://github.com/b3taisadonna/Gravity/releases/download/v0.4.27/Gravity-v0.4.27-debug.apk) |
 
 **Hinweise zu den APKs**
 - Beide APKs sind **Debug-Builds** und mit dem Android-Debug-Schlüssel signiert.
 - Die Standard-APK enthält **arm64-v8a und x86_64**, aber **kein armeabi-v7a**. Für 32-Bit-ARM-Geräte (TV-Stick) die `armeabi-v7a`-APK verwenden.
 - Mindestversion: **Android 7.0 (API 24)**, Ziel-API 34.
-- Installation per Sideload erlauben oder per ADB: `adb install -r Gravity-v0.4.26-debug.apk`.
+- Installation per Sideload erlauben oder per ADB: `adb install -r Gravity-v0.4.27-debug.apk`.
 - Ein Update über eine ältere Gravity-Version ist mit `adb install -r` bzw. „Installieren“ möglich; Einstellungen, Tabs und Erweiterungen bleiben erhalten (bei Engine-/Popup-Änderungen ggf. App neu starten).
 
-Ältere Release: [v1.0.0](https://github.com/b3taisadonna/Gravity/releases/tag/v1.0.0) (erster Prototyp, nicht mehr empfohlen).
+Ältere Release: [v0.4.26](https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.26), [v1.0.0](https://github.com/b3taisadonna/Gravity/releases/tag/v1.0.0) (erster Prototyp, nicht mehr empfohlen).
 
 ---
 
@@ -134,6 +134,8 @@ app/src/main/java/com/blockbrowser/app/
 │   ├── BlockingWebViewClient.kt # WebView-Tracking-Blocker
 │   ├── AdBlockManager.kt        # Tracking-Protection-Schalter
 │   └── BrowserTab.kt            # Tab-Datenmodell
+├── audio/
+│   └── SoundCloudPlaybackService.kt # Vordergrund-Dienst für SoundCloud-Wiedergabe im Hintergrund
 ├── extensions/
 │   ├── GeckoExtensions.kt       # echte WebExtensions: installieren, aktivieren, Popups, Prompts
 │   ├── XpiManager.kt            # Legacy-XPI-Ordner/Archive, Hilfsfunktionen
@@ -166,7 +168,8 @@ app/src/main/java/com/blockbrowser/app/
 - Erweiterungs-Berechtigungen: `PromptDelegate` erteilt Installations-/Update-/ optionale Berechtigungen für signierte Erweiterungen automatisch (`PermissionPromptResponse(true, false)` / `allow()`).
 - Tab-Sessions werden bei `GeckoExtensions.registerSession` registriert, damit `tabs.*`-APIs funktionieren; aktive Session über `setTabActive`.
 - Fenster/Popups mit `target=_blank` laufen über `TabDelegate.onNewTab` → neuer Gravity-Tab mit derselben GeckoSession.
-- Manifest: INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, POST_NOTIFICATIONS, WRITE_EXTERNAL_STORAGE (maxSdk 28), `usesCleartextTraffic=false`; Aktivitäten `MainActivity` (VIEW http/https, singleTop) und `SettingsActivity`; Service `AdBlockVpnService` mit `BIND_VPN_SERVICE`.
+- **SoundCloud:** Die Seite liegt dauerhaft in `bodyContainer` hinter der Oberfläche (kein `GONE`/Entfernen beim Schließen des Panels), damit die GeckoView-Surface erhalten bleibt. `keepActiveInBackground` hält die Gecko-Sitzung aktiv; `SoundCloudPlaybackService` (Typ `mediaPlayback`) hält den Prozess im Vordergrund. Position wird aus `soundcloudWebContainer` berechnet.
+- Manifest: INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, POST_NOTIFICATIONS, WRITE_EXTERNAL_STORAGE (maxSdk 28), `usesCleartextTraffic=false`; Aktivitäten `MainActivity` (VIEW http/https, singleTop) und `SettingsActivity`; Services `AdBlockVpnService` (mit `BIND_VPN_SERVICE`) und `SoundCloudPlaybackService`.
 - Abhängigkeiten: AndroidX Core 1.13.1, AppCompat 1.7.0, Material 1.12.0, ConstraintLayout 2.1.4, AndroidX WebKit 1.11.0, GeckoView `133.0.20241209150345`.
 - Build: Android Gradle Plugin 8.5.2, Kotlin 1.9.24, Gradle 8.7, Java 17, compileSdk/targetSdk 34, minSdk 24, ViewBinding, `useLegacyPackaging=true` für komprimierte native Bibliotheken.
 
@@ -195,6 +198,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Hinweis: Debug-Builds sind nicht für den Play Store gedacht; `release` ist derzeit nicht minifiziert und ohne eigene Signierung konfiguriert.
 
 ---
+
+## 🧪 Teststand v0.4.27 (19.12.2026)
+
+**Handy — SoundCloud-Wiedergabe (SM-A536B, per ADB/Logcat geprüft)**
+- SoundCloud-Seite in der Seitenleiste geöffnet, Lied gestartet: Audio-Player der App läuft (`dumpsys audio`: `state:started`, `USAGE_MEDIA`).
+- Seitenleiste geschlossen: Player bleibt `state:started`.
+- App minimiert (Home): nach 10 s und nach 30 s bleibt der Player `state:started`; Vordergrund-Dienst `SoundCloudPlaybackService` läuft (`isForeground=true`).
+- Zurück in der App: Player zeigt weiter Pause-Knopf, Fortschritt läuft weiter.
+- Seitenleiste ausgeblendet: SoundCloud-Seite sitzt korrekt (Position aus tatsächlicher Größe von Seitenleiste und Kopfzeile berechnet).
+- Dunkler Hintergrund (#121212) hinter der SoundCloud-Seite.
 
 ## 🧪 Teststand v0.4.26 (18.12.2026)
 
@@ -231,6 +244,11 @@ Hinweis: Debug-Builds sind nicht für den Play Store gedacht; `release` ist derz
 ## 📝 Änderungen
 
 Die vollständige Dokumentation aller Änderungen und Tests steht in [CHANGELOG.md](CHANGELOG.md).
+
+Kurzfassung v0.4.27:
+- SoundCloud-Wiedergabe läuft weiter, wenn die Seitenleiste geschlossen oder die App minimiert wird.
+- SoundCloud-Seite bleibt dafür dauerhaft eingebunden (Surface wird nicht zerstört); im Hintergrund hält ein Vordergrund-Dienst (`mediaPlayback`) die Wiedergabe am Laufen und die Gecko-Sitzung wird aktiv gehalten.
+- Autoplay-Berechtigungen für GeckoView erteilt; Seite mit dunklem Hintergrund; Position folgt der echten Größe von Seitenleiste und Kopfzeile.
 
 Kurzfassung v0.4.26:
 - Echte Firefox-WebExtensions über GeckoView `WebExtensionController` statt Polyfill-Bridge.
