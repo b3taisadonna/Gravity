@@ -134,8 +134,6 @@ app/src/main/java/com/blockbrowser/app/
 │   ├── BlockingWebViewClient.kt # WebView-Tracking-Blocker
 │   ├── AdBlockManager.kt        # Tracking-Protection-Schalter
 │   └── BrowserTab.kt            # Tab-Datenmodell
-├── audio/
-│   └── SoundCloudPlaybackService.kt # Vordergrund-Dienst für SoundCloud-Wiedergabe im Hintergrund
 ├── extensions/
 │   ├── GeckoExtensions.kt       # echte WebExtensions: installieren, aktivieren, Popups, Prompts
 │   ├── XpiManager.kt            # Legacy-XPI-Ordner/Archive, Hilfsfunktionen
@@ -168,8 +166,7 @@ app/src/main/java/com/blockbrowser/app/
 - Erweiterungs-Berechtigungen: `PromptDelegate` erteilt Installations-/Update-/ optionale Berechtigungen für signierte Erweiterungen automatisch (`PermissionPromptResponse(true, false)` / `allow()`).
 - Tab-Sessions werden bei `GeckoExtensions.registerSession` registriert, damit `tabs.*`-APIs funktionieren; aktive Session über `setTabActive`.
 - Fenster/Popups mit `target=_blank` laufen über `TabDelegate.onNewTab` → neuer Gravity-Tab mit derselben GeckoSession.
-- **SoundCloud:** Die Seite liegt dauerhaft in `bodyContainer` hinter der Oberfläche (kein `GONE`/Entfernen beim Schließen des Panels), damit die GeckoView-Surface erhalten bleibt. `keepActiveInBackground` hält die Gecko-Sitzung aktiv; `SoundCloudPlaybackService` (Typ `mediaPlayback`) hält den Prozess im Vordergrund. Position wird aus `soundcloudWebContainer` berechnet.
-- Manifest: INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK, POST_NOTIFICATIONS, WRITE_EXTERNAL_STORAGE (maxSdk 28), `usesCleartextTraffic=false`; Aktivitäten `MainActivity` (VIEW http/https, singleTop) und `SettingsActivity`; Services `AdBlockVpnService` (mit `BIND_VPN_SERVICE`) und `SoundCloudPlaybackService`.
+- Manifest: INTERNET, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE, POST_NOTIFICATIONS, WRITE_EXTERNAL_STORAGE (maxSdk 28), `usesCleartextTraffic=false`; Aktivitäten `MainActivity` (VIEW http/https, singleTop) und `SettingsActivity`; Service `AdBlockVpnService` mit `BIND_VPN_SERVICE`.
 - Abhängigkeiten: AndroidX Core 1.13.1, AppCompat 1.7.0, Material 1.12.0, ConstraintLayout 2.1.4, AndroidX WebKit 1.11.0, GeckoView `133.0.20241209150345`.
 - Build: Android Gradle Plugin 8.5.2, Kotlin 1.9.24, Gradle 8.7, Java 17, compileSdk/targetSdk 34, minSdk 24, ViewBinding, `useLegacyPackaging=true` für komprimierte native Bibliotheken.
 

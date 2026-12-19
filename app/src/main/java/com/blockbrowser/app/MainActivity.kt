@@ -39,6 +39,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
+import com.blockbrowser.app.audio.SoundCloudPlaybackService
 import com.blockbrowser.app.browser.AdBlockManager
 import com.blockbrowser.app.browser.BlockingWebViewClient
 import com.blockbrowser.app.browser.BrowserTab
@@ -173,7 +174,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (source === soundcloudPage) {
                     if (::binding.isInitialized) {
-                        runCatching { binding.soundcloudWebContainer.removeView(source.view) }
+                        runCatching { (source.view.parent as? ViewGroup)?.removeView(source.view) }
                     }
                     runCatching { source.destroy() }
                     soundcloudPage = null
@@ -481,7 +482,12 @@ class MainActivity : AppCompatActivity() {
         saveCurrentTabsToActiveTask()
         tabs.forEach { tab -> runCatching { tab.page.pause() } }
         popupPage?.let { page -> runCatching { page.pause() } }
-        soundcloudPage?.let { page -> runCatching { page.pause() } }
+        soundcloudPage?.let { page ->
+            // Keep SoundCloud playing in the background. The SoundCloud page is not paused.
+            SoundCloudPlaybackService.start(this)
+            runCatching { page.resume() }
+            (page as? GeckoEnginePage)?.setBackgroundKeepAlive(true)
+        }
         CookieManager.getInstance().flush()
     }
 
@@ -511,15 +517,15 @@ class MainActivity : AppCompatActivity() {
                 popup.setDomStorageEnabled(domEnabled)
             }
         }
-        if (::binding.isInitialized && binding.soundcloudPanel.visibility == View.VISIBLE) {
-            soundcloudPage?.let { page ->
-                runCatching {
-                    page.resume()
-                    page.setJavaScriptEnabled(jsEnabled)
-                    page.setDomStorageEnabled(domEnabled)
-                }
+        soundcloudPage?.let { page ->
+            (page as? GeckoEnginePage)?.setBackgroundKeepAlive(false)
+            runCatching {
+                page.resume()
+                page.setJavaScriptEnabled(jsEnabled)
+                page.setDomStorageEnabled(domEnabled)
             }
         }
+        SoundCloudPlaybackService.stop(this)
         if (SettingsManager.pendingWebViewCacheClear) {
             SettingsManager.pendingWebViewCacheClear = false
             tabs.forEach { tab ->
@@ -539,12 +545,14 @@ class MainActivity : AppCompatActivity() {
         hideExtensionPopup()
         closePopup()
         soundcloudPage?.let { page ->
+            (page as? GeckoEnginePage)?.setBackgroundKeepAlive(false)
             if (::binding.isInitialized) {
-                runCatching { binding.soundcloudWebContainer.removeView(page.view) }
+                runCatching { (page.view.parent as? ViewGroup)?.removeView(page.view) }
             }
             runCatching { page.destroy() }
         }
         soundcloudPage = null
+        SoundCloudPlaybackService.stop(this)
         tabs.forEach { tab ->
             if (::binding.isInitialized) {
                 runCatching { binding.webViewContainer.removeView(tab.page.view) }
@@ -834,12 +842,20 @@ class MainActivity : AppCompatActivity() {
     private fun createEnginePage(
         isDesktop: Boolean,
         uaMode: UserAgentMode,
-        deferGeckoOpen: Boolean = false
+        deferGeckoOpen: Boolean = false,
+        keepActiveInBackground: Boolean = false
     ): EnginePage {
         val effectiveUa = UserAgentManager.getEffectiveUserAgent(uaMode, null, isDesktop)
         if (SettingsManager.getBrowserEngine(this) == BrowserEngine.GECKO && !geckoUnavailable) {
             try {
-                return GeckoEnginePage(this, engineCallbacks, isDesktop, effectiveUa, openImmediately = !deferGeckoOpen)
+                return GeckoEnginePage(
+                    this,
+                    engineCallbacks,
+                    isDesktop,
+                    effectiveUa,
+                    openImmediately = !deferGeckoOpen,
+                    keepActiveInBackground = keepActiveInBackground
+                )
             } catch (t: Throwable) {
                 geckoUnavailable = true
                 Toast.makeText(
@@ -1345,19 +1361,36 @@ class MainActivity : AppCompatActivity() {
             // Use the real browser engine (Gecko), so Google sign-in and pop-ups work.
             page = createEnginePage(
                 isDesktop = false,
-                uaMode = SettingsManager.getDefaultUserAgentMode(this)
+                uaMode = SettingsManager.getDefaultUserAgentMode(this),
+                keepActiveInBackground = true
             )
-            binding.soundcloudWebContainer.addView(
-                page.view,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
+            // The GeckoView lives directly in bodyContainer (behind the UI), so hiding
+            // the SoundCloud panel does not detach it or destroy its surface. That keeps
+            // Gecko's session active and JavaScript (the SoundCloud player) running.
+            val hostParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
+            // Dark background behind the SoundCloud page (visible while loading and around content).
+            page.view.setBackgroundColor(android.graphics.Color.rgb(18, 18, 18))
+            page.view.isFocusable = true
+            page.view.isFocusableInTouchMode = true
+            binding.bodyContainer.addView(page.view, 0, hostParams)
+            // Follow the real panel area: depends on sidebar visibility and header height.
+            binding.soundcloudWebContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                if (binding.soundcloudPanel.visibility == View.VISIBLE) {
+                    updateSoundCloudHostBounds(page)
+                }
+            }
             soundcloudPage = page
             page.loadUrl("https://soundcloud.com")
         }
         setDockPanel(binding.soundcloudPanel, true)
+        page.view.post { updateSoundCloudHostBounds(page) }
+        page.view.alpha = 1f
+        page.view.setOnTouchListener(null)
+        page.view.isFocusable = true
+        page.view.isFocusableInTouchMode = true
         page.visibility = View.VISIBLE
         page.resume()
         if (isTelevision) {
@@ -1365,11 +1398,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Places the SoundCloud view exactly over the panel's page area (below header, right of sidebar). */
+    private fun updateSoundCloudHostBounds(page: EnginePage) {
+        val container = binding.soundcloudWebContainer
+        if (container.width <= 0 || container.height <= 0) return
+        val containerLoc = IntArray(2)
+        val hostLoc = IntArray(2)
+        container.getLocationInWindow(containerLoc)
+        binding.bodyContainer.getLocationInWindow(hostLoc)
+        val params = page.view.layoutParams as? FrameLayout.LayoutParams ?: return
+        val left = (containerLoc[0] - hostLoc[0]).coerceAtLeast(0)
+        val top = (containerLoc[1] - hostLoc[1]).coerceAtLeast(0)
+        if (params.leftMargin != left || params.topMargin != top) {
+            params.leftMargin = left
+            params.topMargin = top
+            page.view.layoutParams = params
+        }
+    }
+
     private fun hideSoundCloudPanel() {
+        // Only hide the panel. The GeckoView stays attached, visible and full-size behind
+        // the UI (transparent, no touch), so its surface is never destroyed and SoundCloud
+        // playback continues after collapsing the sidebar.
         setDockPanel(binding.soundcloudPanel, false)
         soundcloudPage?.let { page ->
-            page.visibility = View.GONE
-            runCatching { page.pause() }
+            page.view.alpha = 0f
+            page.view.setOnTouchListener { _, _ -> true }
+            page.view.isFocusable = false
+            page.view.isFocusableInTouchMode = false
+            runCatching { page.resume() }
         }
         focusIfLost(binding.sidebarSoundcloudButton)
     }
