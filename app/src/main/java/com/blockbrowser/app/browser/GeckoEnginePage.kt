@@ -71,13 +71,25 @@ class GeckoEnginePage(
     private val callbacks: EnginePage.Callbacks,
     initialDesktop: Boolean,
     initialUserAgent: String?,
-    private val openImmediately: Boolean = true
+    private val openImmediately: Boolean = true,
+    // Keeps audio and JavaScript running when the view loses its surface (hidden panel,
+    // app in the background), e.g. for SoundCloud background playback.
+    private val keepActiveInBackground: Boolean = false
 ) : EnginePage {
 
     private val runtime: GeckoRuntime = GeckoEngine.getRuntime(context)
     private val geckoView: GeckoView = GeckoView(context)
-    private val session: GeckoSession
+    private lateinit var session: GeckoSession
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var keepAlive = false
+    private val keepAliveRunnable = object : Runnable {
+        override fun run() {
+            if (!keepAlive) return
+            runCatching { session.setActive(true) }
+            mainHandler.postDelayed(this, 400)
+        }
+    }
 
     private var lastUrl: String = ""
     private var lastTitle: String = ""
@@ -93,7 +105,7 @@ class GeckoEnginePage(
         get() = geckoView.visibility
         set(value) {
             geckoView.visibility = value
-            val visible = value == View.VISIBLE
+            val visible = value == View.VISIBLE || keepActiveInBackground
             runCatching { session.setActive(visible) }
             GeckoExtensions.setSessionActive(session, visible)
         }
@@ -107,7 +119,7 @@ class GeckoEnginePage(
         val builder = GeckoSessionSettings.Builder()
             .allowJavascript(jsEnabled)
             .usePrivateMode(false)
-            .suspendMediaWhenInactive(true)
+            .suspendMediaWhenInactive(!keepActiveInBackground)
             .useTrackingProtection(AdBlockManager.isEnabled)
             .viewportMode(
                 if (desktopLike) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
@@ -242,6 +254,28 @@ class GeckoEnginePage(
                 )
                 if (success && isHttpUrl(lastUrl)) {
                     HistoryManager.add(context, lastTitle.ifBlank { lastUrl }, lastUrl)
+                }
+            }
+        }
+
+        session.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            override fun onContentPermissionRequest(
+                session: GeckoSession,
+                perm: GeckoSession.PermissionDelegate.ContentPermission
+            ): GeckoResult<Int> {
+                // GeckoView denies content permissions when no delegate is set. SoundCloud and
+                // other players ask for autoplay permission when playback starts after an async
+                // request, so allow it. Other permissions stay denied as before.
+                return when (perm.permission) {
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE,
+                    GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS ->
+                        GeckoResult.fromValue(
+                            GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+                        )
+                    else -> GeckoResult.fromValue(
+                        GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+                    )
                 }
             }
         }
@@ -428,11 +462,34 @@ class GeckoEnginePage(
     }
 
     override fun pause() {
+        // Pages with background audio must not be paused or they stop playing.
+        if (keepActiveInBackground) return
         runCatching { session.setActive(false) }
     }
 
     override fun resume() {
-        runCatching { session.setActive(geckoView.visibility == View.VISIBLE) }
+        val active = keepActiveInBackground || geckoView.visibility == View.VISIBLE
+        runCatching { session.setActive(active) }
+        if (keepActiveInBackground) {
+            // GeckoView deactivates the session when its surface is destroyed (hidden panel,
+            // app in the background). Set it active again after that callback.
+            mainHandler.postDelayed({ runCatching { session.setActive(true) } }, 350)
+            mainHandler.postDelayed({ runCatching { session.setActive(true) } }, 1000)
+        }
+    }
+
+    /**
+     * While enabled, keeps re-activating the session so the app being in the background
+     * (which destroys the GeckoView surface and makes GeckoView deactivate the session)
+     * does not freeze JavaScript or stop the SoundCloud player.
+     */
+    fun setBackgroundKeepAlive(enabled: Boolean) {
+        keepAlive = enabled
+        mainHandler.removeCallbacks(keepAliveRunnable)
+        if (enabled) {
+            runCatching { session.setActive(true) }
+            mainHandler.postDelayed(keepAliveRunnable, 150)
+        }
     }
 
     override fun clearCacheAndHistory() {
@@ -440,6 +497,8 @@ class GeckoEnginePage(
     }
 
     override fun destroy() {
+        keepAlive = false
+        mainHandler.removeCallbacks(keepAliveRunnable)
         GeckoExtensions.unregisterSession(session)
         runCatching { geckoView.releaseSession() }
         runCatching { session.close() }
