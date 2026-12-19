@@ -2,6 +2,29 @@
 
 Alle wichtigen Änderungen und Testergebnisse dieses Projekts.
 
+## v0.4.27 — 19.12.2026
+
+Release: https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.27
+
+### SoundCloud-Wiedergabe
+- **Autoplay in GeckoView erlaubt:** `GeckoEnginePage` setzt einen `permissionDelegate`, der `PERMISSION_AUTOPLAY_AUDIBLE`, `PERMISSION_AUTOPLAY_INAUDIBLE` und `PERMISSION_MEDIA_KEY_SYSTEM_ACCESS` erlaubt; alle anderen Inhaltsberechtigungen bleiben abgelehnt. Vorher verweigerte GeckoView ohne Delegate alle Berechtigungen, wodurch SoundCloud nach asynchronen Anfragen nicht startete.
+- **Wiedergabe beim Schließen der Seitenleiste:** Die SoundCloud-Seite liegt nicht mehr im einklappbaren Panel, sondern direkt in `bodyContainer` hinter der Oberfläche. Beim Schließen der Seitenleiste wird sie nur transparent und ohne Touch geschaltet (kein `GONE`, kein Entfernen). Dadurch bleibt die GeckoView-Surface erhalten und Gecko deaktiviert die Sitzung nicht.
+- **Wiedergabe im Hintergrund:** Neuer Vordergrund-Dienst `SoundCloudPlaybackService` (Typ `mediaPlayback`, Kanal `soundcloud_playback_channel`, Benachrichtigung „SoundCloud – Musik läuft im Hintergrund“, öffnet MainActivity). Er startet in `onPause()` und stoppt in `onResume()`/`onDestroy()`. Die SoundCloud-Seite wird in `onPause()` nicht pausiert und nicht fokussiert-gehemmt.
+- **Sitzung aktiv halten:** `GeckoEnginePage` hat den Modus `keepActiveInBackground` (nur für die SoundCloud-Seite): `suspendMediaWhenInactive(false)`, `pause()` ist wirkungslos, `visibility` setzt die Sitzung aktiv, und `setBackgroundKeepAlive(true)` aktiviert die Sitzung alle 400 ms erneut, solange die App im Hintergrund ist. So friert JavaScript (SoundCloud-Player) nicht ein.
+- **Dunkler Hintergrund:** Die SoundCloud-Seite hat einen dunklen Hintergrund (#121212) hinter dem Seiteninhalt.
+- **Position:** Die SoundCloud-Seite wird aus der tatsächlichen Position und Größe von `soundcloudWebContainer` berechnet (auch wenn die Seitenleiste in den Einstellungen ausgeblendet ist), nicht mehr mit festen 48dp/40dp.
+- **Dienststart auf Android 7:** `startForegroundService()` erst ab API 26, davor `startService()`.
+- **Manifest:** `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS` und `<service android:name=".audio.SoundCloudPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />`.
+
+### Tests v0.4.27 (19.12.2026, Handy SM-A536B per ADB/Logcat)
+- SoundCloud in der Seitenleiste: Lied gestartet, `dumpsys audio` zeigt App-Player `state:started` (`USAGE_MEDIA`).
+- Seitenleiste geschlossen: Player bleibt `state:started`.
+- App minimiert (Home): nach 10 s und 30 s Player weiter `state:started`; `SoundCloudPlaybackService` mit `isForeground=true`.
+- Zurück in der App: Player zeigt weiter Pause-Knopf, Fortschritt läuft.
+
+### Release-Artefakte
+- `Gravity-v0.4.27-debug.apk` (arm64-v8a + x86_64) und `Gravity-v0.4.27-armeabi-v7a-debug.apk` (armeabi-v7a), beide debug-signiert, versionCode 32.
+
 ## v0.4.26 — 18.12.2026
 
 Release: https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.26

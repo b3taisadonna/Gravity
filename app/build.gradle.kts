@@ -13,8 +13,8 @@ android {
         applicationId = "com.gravity.browser"
         minSdk = 24
         targetSdk = 34
-        versionCode = 31
-        versionName = "0.4.26"
+        versionCode = 32
+        versionName = "0.4.27"
 
         ndk {
             abiFilters.clear()
