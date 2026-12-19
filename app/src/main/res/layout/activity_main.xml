@@ -358,7 +358,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="0"
                 android:orientation="vertical"
-                android:background="?attr/gravityChrome"
+                android:background="@android:color/transparent"
                 android:visibility="gone">
 
                 <LinearLayout
