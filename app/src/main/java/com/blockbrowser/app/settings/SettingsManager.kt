@@ -52,6 +52,11 @@ object SettingsManager {
     private const val KEY_BUFFY_WEB_URL = "buffy_web_url"
     private const val KEY_SIDEBAR_VISIBLE = "sidebar_visible"
     private const val KEY_SIDEBAR_TOOL_PREFIX = "sidebar_tool_"
+    private const val KEY_PAGE_ZOOM = "page_zoom"
+    private const val KEY_REMOTE_DEBUGGING = "remote_debugging"
+
+    /** Selectable page zoom values in percent. */
+    val PAGE_ZOOM_OPTIONS = intArrayOf(50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200)
 
     // Free AI chat without account or API key (OpenAI-compatible gateway).
     const val DEFAULT_BUFFY_API_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions"
@@ -169,6 +174,21 @@ object SettingsManager {
 
     fun setBuffyWebUrl(context: Context, url: String) {
         prefs(context).edit().putString(KEY_BUFFY_WEB_URL, url).apply()
+    }
+
+    /** Enables external web debugging (Chrome DevTools / Firefox about:debugging) over USB and Wi-Fi. */
+    fun isRemoteDebuggingEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_REMOTE_DEBUGGING, false)
+
+    fun setRemoteDebuggingEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_REMOTE_DEBUGGING, enabled).apply()
+    }
+
+    fun getPageZoom(context: Context): Int =
+        prefs(context).getInt(KEY_PAGE_ZOOM, 100).coerceIn(50, 200)
+
+    fun setPageZoom(context: Context, percent: Int) {
+        prefs(context).edit().putInt(KEY_PAGE_ZOOM, percent.coerceIn(50, 200)).apply()
     }
 
     fun isSidebarVisible(context: Context): Boolean =

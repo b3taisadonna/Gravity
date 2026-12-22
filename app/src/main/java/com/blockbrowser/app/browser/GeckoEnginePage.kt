@@ -47,7 +47,7 @@ object GeckoEngine {
                 .fontSizeFactor(1.0f)
                 .javaScriptEnabled(SettingsManager.isJavaScriptEnabled(app))
                 .consoleOutput(false)
-                .remoteDebuggingEnabled(false)
+                .remoteDebuggingEnabled(SettingsManager.isRemoteDebuggingEnabled(app))
                 .build()
             val created = GeckoRuntime.create(app, settings)
             runtime = created
@@ -57,6 +57,11 @@ object GeckoEngine {
 
     fun setJavaScriptEnabled(enabled: Boolean) {
         runCatching { runtime?.settings?.setJavaScriptEnabled(enabled) }
+    }
+
+    /** Opens/closes the Gecko remote debugging socket (Firefox about:debugging over USB/Wi-Fi). */
+    fun setRemoteDebuggingEnabled(enabled: Boolean) {
+        runCatching { runtime?.settings?.setRemoteDebuggingEnabled(enabled) }
     }
 
     /** Clears cookies, cache and site data from the Gecko profile, if Gecko is running. */
@@ -74,11 +79,13 @@ class GeckoEnginePage(
     private val openImmediately: Boolean = true,
     // Keeps audio and JavaScript running when the view loses its surface (hidden panel,
     // app in the background), e.g. for SoundCloud background playback.
-    private val keepActiveInBackground: Boolean = false
+    private val keepActiveInBackground: Boolean = false,
+    initialZoomPercent: Int = 100
 ) : EnginePage {
 
     private val runtime: GeckoRuntime = GeckoEngine.getRuntime(context)
     private val geckoView: GeckoView = GeckoView(context)
+    private val zoomController = ViewZoomController(geckoView, initialZoomPercent)
     private lateinit var session: GeckoSession
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -437,6 +444,10 @@ class GeckoEnginePage(
         }
     }
 
+    override fun setPageZoom(percent: Int) {
+        zoomController.setPercent(percent)
+    }
+
     override fun evaluateJavascript(script: String, callback: (String?) -> Unit) {
         // GeckoView does not expose in-page JavaScript evaluation to apps.
         callback(null)
@@ -498,6 +509,7 @@ class GeckoEnginePage(
 
     override fun destroy() {
         keepAlive = false
+        zoomController.release()
         mainHandler.removeCallbacks(keepAliveRunnable)
         GeckoExtensions.unregisterSession(session)
         runCatching { geckoView.releaseSession() }

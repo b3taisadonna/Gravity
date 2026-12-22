@@ -239,5 +239,37 @@
             android:typeface="monospace"
             android:textSize="11sp" />
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="?attr/colorSurfaceVariant"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="12dp" />
+
+        <!-- Section: External Debugging (USB & WLAN) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/devtools_remote_debug_title"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:paddingBottom="4dp" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switchRemoteDebugging"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/devtools_remote_debug_switch"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/textRemoteDebuggingInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="12sp"
+            android:paddingTop="4dp" />
+
     </LinearLayout>
 </ScrollView>

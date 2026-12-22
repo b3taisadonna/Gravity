@@ -274,6 +274,7 @@ class MainActivity : AppCompatActivity() {
 
         AdBlockManager.ensureLoaded(this)
         ExtensionManager.ensureLoaded(this)
+        applyRemoteDebugging()
         TaskManager.ensureSeeded(this)
         SpeedDialManager.ensureSeeded(this)
 
@@ -503,11 +504,13 @@ class MainActivity : AppCompatActivity() {
         }
         val jsEnabled = SettingsManager.isJavaScriptEnabled(this)
         val domEnabled = SettingsManager.isDomStorageEnabled(this)
+        val pageZoom = SettingsManager.getPageZoom(this)
         tabs.forEach { tab ->
             runCatching {
                 tab.page.resume()
                 tab.page.setJavaScriptEnabled(jsEnabled)
                 tab.page.setDomStorageEnabled(domEnabled)
+                tab.page.setPageZoom(pageZoom)
             }
         }
         popupPage?.let { popup ->
@@ -515,6 +518,7 @@ class MainActivity : AppCompatActivity() {
                 popup.resume()
                 popup.setJavaScriptEnabled(jsEnabled)
                 popup.setDomStorageEnabled(domEnabled)
+                popup.setPageZoom(pageZoom)
             }
         }
         soundcloudPage?.let { page ->
@@ -846,6 +850,7 @@ class MainActivity : AppCompatActivity() {
         keepActiveInBackground: Boolean = false
     ): EnginePage {
         val effectiveUa = UserAgentManager.getEffectiveUserAgent(uaMode, null, isDesktop)
+        val initialZoom = if (keepActiveInBackground) 100 else SettingsManager.getPageZoom(this)
         if (SettingsManager.getBrowserEngine(this) == BrowserEngine.GECKO && !geckoUnavailable) {
             try {
                 return GeckoEnginePage(
@@ -854,7 +859,8 @@ class MainActivity : AppCompatActivity() {
                     isDesktop,
                     effectiveUa,
                     openImmediately = !deferGeckoOpen,
-                    keepActiveInBackground = keepActiveInBackground
+                    keepActiveInBackground = keepActiveInBackground,
+                    initialZoomPercent = initialZoom
                 )
             } catch (t: Throwable) {
                 geckoUnavailable = true
@@ -869,7 +875,8 @@ class MainActivity : AppCompatActivity() {
             this,
             engineCallbacks,
             effectiveUa,
-            isDesktop
+            isDesktop,
+            initialZoom
         ) { url, userAgent, contentDisposition, mimetype ->
             val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
             if (fileName.endsWith(".xpi", ignoreCase = true) ||
@@ -1540,6 +1547,29 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
+    // ---------- Page zoom ----------
+
+    private fun showPageZoomPicker() {
+        val options = SettingsManager.PAGE_ZOOM_OPTIONS
+        val labels = options.map { "$it %" }.toTypedArray()
+        val current = options.indexOf(SettingsManager.getPageZoom(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Seitenzoom (Auflösung)")
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                applyPageZoom(options[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun applyPageZoom(percent: Int) {
+        SettingsManager.setPageZoom(this, percent)
+        tabs.forEach { tab -> runCatching { tab.page.setPageZoom(percent) } }
+        popupPage?.let { page -> runCatching { page.setPageZoom(percent) } }
+        Toast.makeText(this, "Seitenzoom $percent %", Toast.LENGTH_SHORT).show()
+    }
+
     // ---------- Chrome-style overflow menu (bottom sheet) ----------
 
     private fun setupMenuButton() {
@@ -1629,6 +1659,9 @@ class MainActivity : AppCompatActivity() {
         val isDesktop = currentTab?.isDesktopMode == true
         addMenuSwitch(container, R.drawable.ic_desktop, getString(R.string.menu_desktop_site), isDesktop) { checked ->
             closeThen { if (checked != (currentTab?.isDesktopMode == true)) toggleDesktopMode() }
+        }
+        addMenuAction(container, R.drawable.ic_search, "Seitenzoom (${SettingsManager.getPageZoom(this)} %)") {
+            closeThen { showPageZoomPicker() }
         }
         addMenuSwitch(container, R.drawable.ic_shield, "Werbeblocker (im Browser)", AdBlockManager.isEnabled) { checked ->
             closeThen { if (checked != AdBlockManager.isEnabled) toggleInPageAdBlock() }
@@ -2466,7 +2499,12 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun addGeckoExtensionRow(container: LinearLayout, ext: WebExtension, refresh: () -> Unit) {
+    private fun addGeckoExtensionRow(
+        container: LinearLayout,
+        ext: WebExtension,
+        onOpen: (WebExtension) -> Unit,
+        refresh: () -> Unit
+    ) {
         val meta = ext.metaData
         val name = meta?.name ?: ext.id
         val version = meta?.version.orEmpty()
@@ -2474,17 +2512,31 @@ class MainActivity : AppCompatActivity() {
         val enabled = meta?.enabled ?: true
 
         val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(10), dp(8), dp(6))
+        }
+        val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(12), dp(8), dp(12))
             setBackgroundResource(android.R.drawable.list_selector_background)
             isClickable = true
             isFocusable = true
-            setOnClickListener { openGeckoExtension(ext) }
+            setOnClickListener { onOpen(ext) }
         }
         val icon = ImageView(this).apply {
             setImageResource(R.drawable.ic_extension)
-            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(12) }
+        }
+        val loadedIcon = meta?.icon
+        if (loadedIcon != null) {
+            runCatching {
+                loadedIcon.getBitmap(dp(72)).accept({ bitmap ->
+                    if (bitmap != null) runOnUiThread {
+                        icon.setImageBitmap(bitmap)
+                        icon.scaleType = ImageView.ScaleType.FIT_CENTER
+                    }
+                }, {})
+            }
         }
         val textCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2494,6 +2546,8 @@ class MainActivity : AppCompatActivity() {
             text = if (version.isBlank()) name else "$name (v$version)"
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
         }
         val descView = TextView(this).apply {
             text = desc
@@ -2504,33 +2558,6 @@ class MainActivity : AppCompatActivity() {
         }
         textCol.addView(nameView)
         textCol.addView(descView)
-        row.addView(icon)
-        row.addView(textCol)
-
-        val action = GeckoExtensions.getActionFor(ext)
-        if (action != null) {
-            val openView = TextView(this).apply {
-                text = "ÖFFNEN"
-                textSize = 12f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimary, Color.CYAN))
-                setPadding(dp(6), dp(6), dp(6), dp(6))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { openGeckoExtension(ext) }
-            }
-            row.addView(openView)
-        }
-
-        val removeButton = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_close)
-            background = null
-            contentDescription = "Deinstallieren"
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
-            setOnClickListener { confirmUninstallGeckoExtension(ext, refresh) }
-        }
-        row.addView(removeButton)
-
         val switch = SwitchMaterial(this).apply {
             isChecked = enabled
             setOnCheckedChangeListener { _, isChecked ->
@@ -2540,7 +2567,40 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        row.addView(switch)
+        topRow.addView(icon)
+        topRow.addView(textCol)
+        topRow.addView(switch)
+        row.addView(topRow)
+
+        val actionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(48), 0, 0, 0)
+        }
+        val action = GeckoExtensions.getActionFor(ext)
+        if (action != null) {
+            val openView = TextView(this).apply {
+                text = "ÖFFNEN"
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimary, Color.CYAN))
+                setPadding(dp(6), dp(8), dp(12), dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onOpen(ext) }
+            }
+            actionsRow.addView(openView)
+        }
+        actionsRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val removeButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_delete)
+            background = null
+            contentDescription = "Deinstallieren"
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            setOnClickListener { confirmUninstallGeckoExtension(ext, refresh) }
+        }
+        actionsRow.addView(removeButton)
+        row.addView(actionsRow)
         container.addView(row)
     }
 
@@ -2710,7 +2770,16 @@ class MainActivity : AppCompatActivity() {
                 val geoList = GeckoExtensions.getExtensions()
                 dialogBinding.textNoXpiInstalled.visibility = if (geoList.isEmpty()) View.VISIBLE else View.GONE
                 geoList.forEach { ext ->
-                    addGeckoExtensionRow(dialogBinding.xpiExtensionsListContainer, ext, ::refreshXpiList)
+                    addGeckoExtensionRow(
+                        dialogBinding.xpiExtensionsListContainer,
+                        ext,
+                        { target ->
+                            // Open the popup after the dialog is gone, so it is not hidden behind it.
+                            dialog.dismiss()
+                            openGeckoExtension(target)
+                        },
+                        ::refreshXpiList
+                    )
                 }
                 return
             }
@@ -2896,6 +2965,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // External debugging (USB & WLAN)
+        dialogBinding.switchRemoteDebugging.isChecked = SettingsManager.isRemoteDebuggingEnabled(this)
+        dialogBinding.textRemoteDebuggingInfo.text = remoteDebuggingInfoText()
+        dialogBinding.switchRemoteDebugging.setOnCheckedChangeListener { _, checked ->
+            SettingsManager.setRemoteDebuggingEnabled(this, checked)
+            applyRemoteDebugging()
+            dialogBinding.textRemoteDebuggingInfo.text = remoteDebuggingInfoText()
+            val msg = if (checked) "Externes Debugging aktiviert" else "Externes Debugging deaktiviert"
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
+
         // Page info
         val currentUrl = currentPage?.currentUrl.orEmpty()
         val activeUa = currentPage?.userAgent?.takeIf { it.isNotBlank() } ?: "Standard"
@@ -2913,6 +2993,39 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Schließen", null)
             .show()
     }
+
+    // ---------- External debugging (USB & WLAN) ----------
+
+    private fun applyRemoteDebugging() {
+        val enabled = SettingsManager.isRemoteDebuggingEnabled(this)
+        WebView.setWebContentsDebuggingEnabled(enabled)
+        GeckoEngine.setRemoteDebuggingEnabled(enabled)
+    }
+
+    private fun remoteDebuggingInfoText(): String {
+        val ip = localIpv4Address() ?: "IP-Adresse unbekannt"
+        val status = if (SettingsManager.isRemoteDebuggingEnabled(this)) "aktiv" else "aus"
+        return buildString {
+            append("Webseiten dieses Browsers am PC mit Entwicklertools prüfen.\n\n")
+            append("USB:\n")
+            append("1. Handy per USB verbinden und USB-Debugging einschalten.\n")
+            append("2. Am PC in Chrome/Edge: chrome://inspect öffnen (System-WebView).\n")
+            append("3. Für Gecko: Firefox am PC → about:debugging → USB-Geräte.\n\n")
+            append("WLAN:\n")
+            append("1. In den Android-Entwickleroptionen „Drahtloses Debugging“ einschalten und den Port notieren.\n")
+            append("2. Am PC: adb connect $ip:<Port>\n")
+            append("3. Danach wie bei USB verbinden.\n\n")
+            append("Geräte-IP: $ip\nStatus: $status")
+        }
+    }
+
+    private fun localIpv4Address(): String? = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .firstOrNull { it is java.net.Inet4Address && !it.isLoopbackAddress }
+            ?.hostAddress
+    }.getOrNull()
 
     private fun toggleInPageAdBlock() {
         AdBlockManager.isEnabled = !AdBlockManager.isEnabled

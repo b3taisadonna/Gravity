@@ -77,6 +77,11 @@ class SettingsActivity : AppCompatActivity() {
             SettingsManager.setDefaultDesktopSite(this, checked)
         }
         addSettingRow(
+            R.drawable.ic_search,
+            "Seitenzoom (Auflösung)",
+            "${SettingsManager.getPageZoom(this)} %"
+        ) { showPageZoomPicker() }
+        addSettingRow(
             R.drawable.ic_palette,
             "Design",
             ThemeManager.getSavedTheme(this).displayName
@@ -372,6 +377,21 @@ class SettingsActivity : AppCompatActivity() {
             .setView(container)
             .setPositiveButton("Speichern") { _, _ ->
                 onSave(input.text.toString().trim())
+                buildSettings()
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun showPageZoomPicker() {
+        val options = SettingsManager.PAGE_ZOOM_OPTIONS
+        val labels = options.map { "$it %" }.toTypedArray()
+        val current = options.indexOf(SettingsManager.getPageZoom(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Seitenzoom (Auflösung)")
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                SettingsManager.setPageZoom(this, options[which])
+                dialog.dismiss()
                 buildSettings()
             }
             .setNegativeButton("Abbrechen", null)

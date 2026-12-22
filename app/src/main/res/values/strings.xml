@@ -63,6 +63,8 @@
     <string name="devtools_run_js">Ausführen</string>
     <string name="devtools_source_title">Quelltext &amp; Inspektor</string>
     <string name="devtools_view_source">Seitenquelltext anzeigen (HTML)</string>
+    <string name="devtools_remote_debug_title">Externes Debugging (USB &amp; WLAN)</string>
+    <string name="devtools_remote_debug_switch">Externes Debugging aktivieren</string>
 
     <!-- Erweiterungen -->
     <string name="extensions_title">Erweiterungen</string>

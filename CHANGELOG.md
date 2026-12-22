@@ -2,6 +2,38 @@
 
 Alle wichtigen Änderungen und Testergebnisse dieses Projekts.
 
+## v0.4.28 — 22.12.2026
+
+Release: https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.28
+
+### Seitenzoom (Auflösung)
+- Neuer Schalter `SettingsManager.getPageZoom/setPageZoom` (Standard 100 %, Werte 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200 %).
+- Auswahl im Browser-Menü als „Seitenzoom (… %)“ und in den Einstellungen unter Darstellung als „Seitenzoom (Auflösung)“.
+- `ViewZoomController`: legt die Seitenansicht mit Elternbreite/-höhe geteilt durch Zoom aus und skaliert sie mit `scaleX/scaleY` auf 100 % der Elternfläche. Funktioniert für GeckoView und WebView, auch bei Größenänderung (Listener auf Eltern-Layout); Touch-Eingaben rechnet Android automatisch zurück.
+- Wirkt sofort auf alle offenen Tabs und Pop-ups, gilt für neue Tabs und bleibt gespeichert. Die feste SoundCloud-Seitenleiste bleibt absichtlich bei 100 %.
+
+### Externes Debugging (USB & WLAN)
+- Neuer Schalter „Externes Debugging aktivieren“ in den Entwicklertools.
+- Aktiviert `WebView.setWebContentsDebuggingEnabled(true)` (Chrome/Edge `chrome://inspect`) und `GeckoRuntimeSettings.setRemoteDebuggingEnabled(true)` (Firefox `about:debugging`), beim Ausschalten wieder deaktiviert.
+- Dialog zeigt eine Anleitung für USB und WLAN und die aktuelle Geräte-IP für `adb connect <IP>:<Port>`.
+
+### Erweiterungen
+- Erweiterungszeile neu aufgebaut: echtes Erweiterungs-Icon (`WebExtension.MetaData.icon`), Name/Version und Beschreibung über die volle Breite, Ein/Aus-Schalter, darunter „ÖFFNEN“ und Papierkorb.
+- Popup öffnet sich jetzt nach `dialog.dismiss()`, liegt also nicht mehr hinter dem geöffneten Erweiterungsdialog.
+- Deinstallieren-Knopf nutzt das Papierkorb-Symbol.
+
+### Build
+- Universal-APK mit allen vier GeckoView-ABIs: `-Pabi=arm64-v8a,armeabi-v7a,x86,x86_64`.
+- Version 0.4.28, versionCode 33.
+
+### Tests v0.4.28 (22.12.2026, Handy SM-A536B per ADB, Gecko)
+- Seitenzoom 150 %: Google größer, neu umbrochen; 75 %: kleiner, volle Breite; 100 % wiederhergestellt.
+- Externes Debugging ein: `@com.gravity.browser/firefox-debugger-socket` und `@webview_devtools_remote_*` vorhanden; aus: Gecko-Socket weg. Statusanzeige und Geräte-IP (192.168.0.77) im Dialog korrekt.
+- Erweiterungen: uBlock Origin 1.78.0 und Dark Reader 4.9.138 über Mozilla Add-ons installiert; Icons sichtbar; uBlock blockierte auf spiegel.de 5 Anfragen und öffnete das Dashboard in neuem Tab; Dark Reader dunkelte example.com ab; Proton-Pass-Popup weiter funktionsfähig; Deinstallation beider Test-Erweiterungen erfolgreich, Toolbar aktualisiert.
+
+### Release-Artefakte
+- `Gravity-v0.4.28-universal-debug.apk` (arm64-v8a, armeabi-v7a, x86, x86_64), debug-signiert, versionCode 33.
+
 ## v0.4.27 — 19.12.2026
 
 Release: https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.27

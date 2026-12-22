@@ -42,6 +42,7 @@ interface EnginePage {
     fun setJavaScriptEnabled(enabled: Boolean)
     fun setDomStorageEnabled(enabled: Boolean)
     fun applyUserAgent(userAgent: String?, desktopMode: Boolean)
+    fun setPageZoom(percent: Int)
     fun evaluateJavascript(script: String, callback: (String?) -> Unit)
     fun fetchSource(callback: (String?) -> Unit)
     fun pause()

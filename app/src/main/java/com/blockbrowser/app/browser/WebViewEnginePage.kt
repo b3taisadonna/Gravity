@@ -22,10 +22,12 @@ class WebViewEnginePage(
     private val callbacks: EnginePage.Callbacks,
     initialUserAgent: String?,
     initialDesktop: Boolean,
+    initialZoomPercent: Int = 100,
     private val onDownload: (url: String, userAgent: String, contentDisposition: String?, mimetype: String?) -> Unit
 ) : EnginePage {
 
     internal val webView: WebView = WebView(context)
+    private val zoomController = ViewZoomController(webView, initialZoomPercent)
 
     override val view: View get() = webView
 
@@ -156,6 +158,10 @@ class WebViewEnginePage(
         settings.loadWithOverviewMode = isDesktopLike
     }
 
+    override fun setPageZoom(percent: Int) {
+        zoomController.setPercent(percent)
+    }
+
     override fun evaluateJavascript(script: String, callback: (String?) -> Unit) {
         webView.evaluateJavascript(script) { raw -> callback(decodeJsonRaw(raw)) }
     }
@@ -180,6 +186,7 @@ class WebViewEnginePage(
     }
 
     override fun destroy() {
+        zoomController.release()
         runCatching { webView.destroy() }
     }
 

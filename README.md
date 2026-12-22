@@ -2,31 +2,29 @@
 
 **Gravity** ist ein Android-Browser auf Basis von **GeckoView** (Gecko + SpiderMonkey, wie in Firefox) mit wählbarer **System-WebView**-Engine (Blink + V8). Er unterstützt echte **Firefox-WebExtensions** (`.xpi`), bietet eine Opera-Neon-artige Seitenleiste mit Tasks und Tabs, Werbeblocker, lokales DNS-Sinkhole-VPN, eine KI-Chat-Seitenleiste („Buffy“) und eine Fernbedienungs-Bedienung für Android TV.
 
-**Aktuelle Version:** `0.4.27` (versionCode 32, Debug-Build)  
+**Aktuelle Version:** `0.4.28` (versionCode 33, Debug-Build)  
 **Paketname:** `com.gravity.browser`  
 **Repository:** https://github.com/b3taisadonna/Gravity
 
 ---
 
-## 📥 Download — Release v0.4.27
+## 📥 Download — Release v0.4.28
 
-Alle Dateien liegen im GitHub-Release **v0.4.27**:
+Alle Dateien liegen im GitHub-Release **v0.4.28**:
 
-**Release-Seite:** https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.27
+**Release-Seite:** https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.28
 
 | Datei | Passend für | Größe | Direkter Download |
 |---|---|---|---|
-| `Gravity-v0.4.27-armeabi-v7a-debug.apk` | 32-Bit-ARM, z. B. Android-TV-Stick, ältere Geräte | ca. 83 MB | [Herunterladen](https://github.com/b3taisadonna/Gravity/releases/download/v0.4.27/Gravity-v0.4.27-armeabi-v7a-debug.apk) |
-| `Gravity-v0.4.27-debug.apk` | Handys mit arm64-v8a, Emulatoren mit x86_64 | ca. 159 MB | [Herunterladen](https://github.com/b3taisadonna/Gravity/releases/download/v0.4.27/Gravity-v0.4.27-debug.apk) |
+| `Gravity-v0.4.28-universal-debug.apk` | **Alle Geräte:** arm64-v8a, armeabi-v7a, x86, x86_64 (Handys, Tablets, TV-Sticks, Emulatoren) | ca. 297 MB | [Herunterladen](https://github.com/b3taisadonna/Gravity/releases/download/v0.4.28/Gravity-v0.4.28-universal-debug.apk) |
 
-**Hinweise zu den APKs**
-- Beide APKs sind **Debug-Builds** und mit dem Android-Debug-Schlüssel signiert.
-- Die Standard-APK enthält **arm64-v8a und x86_64**, aber **kein armeabi-v7a**. Für 32-Bit-ARM-Geräte (TV-Stick) die `armeabi-v7a`-APK verwenden.
+**Hinweise zur APK**
+- Die Universal-APK ist ein **Debug-Build**, mit dem Android-Debug-Schlüssel signiert und enthält die nativen Bibliotheken **aller vier ABIs** (arm64-v8a, armeabi-v7a, x86, x86_64).
 - Mindestversion: **Android 7.0 (API 24)**, Ziel-API 34.
-- Installation per Sideload erlauben oder per ADB: `adb install -r Gravity-v0.4.27-debug.apk`.
+- Installation per Sideload erlauben oder per ADB: `adb install -r Gravity-v0.4.28-universal-debug.apk`.
 - Ein Update über eine ältere Gravity-Version ist mit `adb install -r` bzw. „Installieren“ möglich; Einstellungen, Tabs und Erweiterungen bleiben erhalten (bei Engine-/Popup-Änderungen ggf. App neu starten).
 
-Ältere Release: [v0.4.26](https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.26), [v1.0.0](https://github.com/b3taisadonna/Gravity/releases/tag/v1.0.0) (erster Prototyp, nicht mehr empfohlen).
+Ältere Release: [v0.4.27](https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.27), [v0.4.26](https://github.com/b3taisadonna/Gravity/releases/tag/v0.4.26), [v1.0.0](https://github.com/b3taisadonna/Gravity/releases/tag/v1.0.0) (erster Prototyp, nicht mehr empfohlen).
 
 ---
 
@@ -47,7 +45,7 @@ Die Erweiterungsverwaltung läuft über den **GeckoView `WebExtensionController`
 3. **Migration alter Installationen:** Frühere entpackte `.xpi`-Ordner aus `XpiManager` werden beim ersten Start nach Möglichkeit als Archiv in Gecko übernommen.
 
 **Verwaltung**
-- Der Dialog **Erweiterungen** listet alle installierten WebExtensions mit Name, Version, Beschreibung, **ÖFFNEN**-Aktion, **X** (Deinstallieren mit Bestätigung) und **Ein/Aus-Schalter**.
+- Der Dialog **Erweiterungen** listet alle installierten WebExtensions mit **echtem Erweiterungs-Icon**, Name, Version, Beschreibung, **Ein/Aus-Schalter**, **ÖFFNEN**-Aktion und Papierkorb (Deinstallieren mit Bestätigung). (Seit v0.4.28: aufgeräumtes Zeilenlayout, Popup öffnet nach dem Schließen des Dialogs und liegt nicht mehr dahinter.)
 - **ÖFFNEN** bzw. Tippen auf die Zeile öffnet das Popup der Erweiterung; hat sie kein Popup, wird die Optionsseite geöffnet, sonst erscheint ein Hinweis.
 - Ein-/Ausschalten geht über `WebExtensionController.enable/disable`; Deinstallieren über `uninstall`.
 - Legacy-Skripte/Erweiterungen (WebView-Modus: `ExtensionManager`, `XpiManager`, `WebExtensionBridge`) bleiben für den WebView-Modus bzw. alte Daten erhalten.
@@ -60,10 +58,10 @@ Die Erweiterungsverwaltung läuft über den **GeckoView `WebExtensionController`
 - **Toolbar-Knopf (Puzzle):** Ist genau eine Erweiterung mit Aktion vorhanden, öffnet er direkt deren Popup. Bei mehreren erscheint eine Auswahlliste; ein aktives Popup wird darüber geschlossen.
 - Button-Klick läuft über `WebExtension.Action.click()` → `ActionDelegate.onTogglePopup/onOpenPopup`.
 
-**Getestete Erweiterungen (Stand 0.4.26)**
-- **Proton Pass** `v1.45.0` (ID `78272b6fa58f4a1abaac99321d503a20@proton.me`): Installation auf TV und Handy, Popup lesbar, Anmeldung/Registrierung, Inline-Autofill („Log in as …“) auf dem Handy, Popup-Eintrag öffnet Details.
-- **uBlock Origin** `v1.77.4` (ID `uBlock0@raymondhill.net`): per `.xpi`-Dateiauswahl installiert, Eintrag im Dialog mit Schalter an, Popup öffnet und reagiert (Ein/Aus, „Mehr“ klappt Optionen auf).
-- **Dark Reader** `v4.9.137` (ID `addon@darkreader.org`): über Mozilla Add-ons installiert (Bestätigungsdialog), Eintrag im Dialog, Seite wird dunkel, Popup öffnet und schaltet Ein/Auto/Aus.
+**Getestete Erweiterungen (Stand 0.4.28)**
+- **Proton Pass** `v1.46.0` (ID `78272b6fa58f4a1abaac99321d503a20@proton.me`): Installation auf TV und Handy, Popup lesbar, Anmeldung/Registrierung, Inline-Autofill, Popup-Eintrag zeigt Details; Icon in der Liste.
+- **uBlock Origin** `v1.78.0` (ID `uBlock0@raymondhill.net`): über Mozilla Add-ons installiert, Popup zeigt Blockierzähler (spiegel.de: 5 blockierte Anfragen), Dashboard öffnet in neuem Tab; Icon in der Liste.
+- **Dark Reader** `v4.9.138` (ID `addon@darkreader.org`): über Mozilla Add-ons installiert, Popup mit Reglern, example.com wurde automatisch dunkel; Icon in der Liste.
 - Weitere bereits im Test installierte Erweiterungen: Sidebar for Proton Pass, ProtonMail Launcher, Proton Docs as Task.
 
 **Bekannte Grenzen bei Erweiterungen**
@@ -94,6 +92,16 @@ Die Erweiterungsverwaltung läuft über den **GeckoView `WebExtensionController`
 - Standardmäßig **kostenlos ohne Konto und API-Schlüssel** über Kilo Gateway (`kilo-auto/free`), mit OVHcloud-Endpunkt (`gpt-oss-120b`) als Ausweichdienst bei Ausfall/Rate-Limit.
 - In den Einstellungen eigene API-Adresse, Modell und optionaler API-Schlüssel sowie KI-Webseite konfigurierbar.
 - Hinweis: KI-Antworten können falsch sein.
+
+### Seitenzoom (Auflösung) (v0.4.28)
+- Im Browser-Menü als **„Seitenzoom (100 %)“** und in den Einstellungen unter Darstellung als **„Seitenzoom (Auflösung)“**.
+- Werte: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200 %. Wirkt sofort auf offene Tabs und neue Tabs, bleibt gespeichert, gilt für Gecko und WebView.
+- Technik: `ViewZoomController` legt die Seite mit kleinerem/größerem Darstellungsbereich aus und skaliert sie auf die Elternfläche; Touch-Eingaben werden von Android automatisch zurückgerechnet.
+
+### Externes Debugging (USB & WLAN) (v0.4.28)
+- Schalter **„Externes Debugging aktivieren“** in den Entwicklertools.
+- Aktiviert WebView-Debugging (`chrome://inspect` in Chrome/Edge) und Gecko-Remote-Debugging (`about:debugging` in Firefox).
+- Dialog zeigt Anleitung für USB und WLAN sowie die aktuelle Geräte-IP für `adb connect <IP>:<Port>`.
 
 ### Entwicklertools & User-Agent
 - **User-Agent-Modi:** Automatisch (Firefox für Add-ons), Firefox Desktop, Firefox Mobil, Standard Mobil, Standard Desktop, sowie Desktop-Website-Schalter.
@@ -177,6 +185,9 @@ app/src/main/java/com/blockbrowser/app/
 Voraussetzungen: Android SDK (API 34), Java 17, Gradle Wrapper (Gradle 8.7).
 
 ```bash
+# Universal-APK: alle ABIs (arm64-v8a, armeabi-v7a, x86, x86_64)
+./gradlew assembleDebug -Pabi=arm64-v8a,armeabi-v7a,x86,x86_64
+
 # Standard-APK: arm64-v8a + x86_64 (Handys/Emulatoren)
 ./gradlew assembleDebug
 
@@ -195,6 +206,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Hinweis: Debug-Builds sind nicht für den Play Store gedacht; `release` ist derzeit nicht minifiziert und ohne eigene Signierung konfiguriert.
 
 ---
+
+## 🧪 Teststand v0.4.28 (22.12.2026)
+
+**Handy SM-A536B (per ADB, Gecko-Engine)**
+- **Seitenzoom:** Google geladen, Menü → Seitenzoom → 150 %: Seite sichtbar größer und neu umbrochen, Toast „Seitenzoom 150 %“. Danach 75 %: Seite sichtbar kleiner, füllt die Breite, Scrollen funktioniert. Zurück auf 100 %.
+- **Externes Debugging:** Schalter ein → Socket `@com.gravity.browser/firefox-debugger-socket` und `@webview_devtools_remote_*` vorhanden, Status „aktiv“; Schalter aus → Gecko-Socket wieder weg. Geräte-IP im Dialog: 192.168.0.77.
+- **Erweiterungen:** uBlock Origin 1.78.0 und Dark Reader 4.9.138 über Mozilla Add-ons installiert („Zu Firefox hinzufügen“ → Gravity-Dialog → Installieren). Echte Icons in der Liste. uBlock-Popup zeigt „Auf dieser Seite blockiert“ und blockierte auf spiegel.de 5 Anfragen; Dashboard öffnet in neuem Tab. Dark Reader-Popup mit Reglern; example.com wurde automatisch dunkel. Proton-Pass-Popup weiter funktionsfähig. Deinstallieren über Papierkorb entfernt beide Test-Erweiterungen wieder; Toolbar aktualisiert.
 
 ## 🧪 Teststand v0.4.27 (19.12.2026)
 
@@ -241,6 +259,12 @@ Hinweis: Debug-Builds sind nicht für den Play Store gedacht; `release` ist derz
 ## 📝 Änderungen
 
 Die vollständige Dokumentation aller Änderungen und Tests steht in [CHANGELOG.md](CHANGELOG.md).
+
+Kurzfassung v0.4.28:
+- Seitenzoom (Auflösung) 50–200 % über Browser-Menü und Einstellungen, sofort wirksam.
+- Externes Debugging über USB und WLAN (WebView `chrome://inspect` und Gecko `about:debugging`) mit Anleitung und Geräte-IP.
+- Erweiterungsdialog mit echten Icons und besserem Layout; Popup öffnet nach Dialogen, nicht mehr dahinter. Erweiterungen von Mozilla Add-ons getestet (uBlock Origin blockiert nachweislich, Dark Reader dunkelt Seiten ab).
+- Neue Universal-APK mit allen vier ABIs (arm64-v8a, armeabi-v7a, x86, x86_64).
 
 Kurzfassung v0.4.27:
 - SoundCloud-Wiedergabe läuft weiter, wenn die Seitenleiste geschlossen oder die App minimiert wird.
